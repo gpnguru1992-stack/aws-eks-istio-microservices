@@ -43,7 +43,7 @@ public class PaymentService {
         this.maxAutoApproveAmount = maxAutoApproveAmount;
     }
 
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void processOrderPayment(OrderCreatedEvent event) throws Exception {
         if (paymentRepository.existsByOrderId(event.orderId())) {
             log.info("Duplicate payment event ignored for order {}", event.orderId());
