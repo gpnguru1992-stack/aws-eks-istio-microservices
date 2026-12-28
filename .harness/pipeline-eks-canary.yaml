@@ -16,26 +16,26 @@ pipeline:
         strategy:
           matrix:
             service:
-              - auth-service
-              - product-service
-              - inventory-service
-              - order-service
-              - payment-service
-              - notification-service
+              - auth
+              - product
+              - inventory
+              - order
+              - payment
+              - notification
           maxConcurrency: 2
         spec:
           deploymentType: Kubernetes
           service:
-            serviceRef: <+matrix.service>
+            serviceRef: <+matrix.service>_service
             serviceInputs:
               serviceDefinition:
                 type: Kubernetes
                 spec:
                   artifacts:
                     primary:
-                      primaryArtifactRef: ecr_<+matrix.service>
+                      primaryArtifactRef: ecr_<+matrix.service>_service
                       sources:
-                        - identifier: ecr_<+matrix.service>
+                        - identifier: ecr_<+matrix.service>_service
                           type: Ecr
                           spec:
                             tag: <+pipeline.variables.imageTag>
@@ -65,7 +65,7 @@ pipeline:
                   spec:
                     istio:
                       virtualService: commerce-api-routes
-                      destinationRule: <+matrix.service>-dr
+                      destinationRule: <+matrix.service>-service-dr
                       canaryWeight: 10
               - step:
                   name: Prometheus Continuous Verification (CV)
@@ -91,9 +91,9 @@ pipeline:
                             - identifier: istio_5xx_error_rate
                               metricName: Istio 5xx Error Rate
                               query: |
-                                sum(rate(istio_requests_total{destination_workload="<+matrix.service>",response_code=~"5.."}[2m]))
+                                sum(rate(istio_requests_total{destination_workload="<+matrix.service>-service",response_code=~"5.."}[2m]))
                                 /
-                                sum(rate(istio_requests_total{destination_workload="<+matrix.service>"}[2m]))
+                                sum(rate(istio_requests_total{destination_workload="<+matrix.service>-service"}[2m]))
                               groupName: Istio
                               riskProfile:
                                 riskCategory: Errors
@@ -101,7 +101,7 @@ pipeline:
                             - identifier: istio_p99_latency
                               metricName: Istio P99 Latency (ms)
                               query: |
-                                histogram_quantile(0.99, sum(rate(istio_request_duration_milliseconds_bucket{destination_workload="<+matrix.service>"}[2m])) by (le))
+                                histogram_quantile(0.99, sum(rate(istio_request_duration_milliseconds_bucket{destination_workload="<+matrix.service>-service"}[2m])) by (le))
                               groupName: Istio
                               riskProfile:
                                 riskCategory: Performance_Other
