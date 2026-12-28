@@ -93,7 +93,9 @@ spec:
           hostPath:
             path: /var/log
         - name: state
-          emptyDir: {}
+          hostPath:
+            path: /var/lib/fluent-bit
+            type: DirectoryOrCreate
         - name: config
           configMap:
             name: fluent-bit-splunk-config
