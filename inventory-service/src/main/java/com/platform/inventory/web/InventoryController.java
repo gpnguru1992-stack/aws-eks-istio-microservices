@@ -14,14 +14,12 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/inventory")
 public class InventoryController {
 
     private final InventoryService inventoryService;
@@ -32,12 +30,12 @@ public class InventoryController {
         this.jwtTokenProvider = jwtTokenProvider;
     }
 
-    @GetMapping("/{productId}")
+    @GetMapping("/api/v1/inventory/{productId}")
     public InventoryResponse get(@PathVariable UUID productId) {
         return inventoryService.getByProductId(productId);
     }
 
-    @PostMapping("/{productId}/restock")
+    @PostMapping("/api/v1/inventory/{productId}/restock")
     public InventoryResponse restock(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @PathVariable UUID productId,
@@ -47,13 +45,13 @@ public class InventoryController {
         return inventoryService.restock(productId, request.quantity());
     }
 
-    @PostMapping("/reserve")
+    @PostMapping("/internal/v1/inventory/reserve")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reserve(@Valid @RequestBody ReserveRequest request) {
         inventoryService.reserve(request);
     }
 
-    @PostMapping("/release/{orderId}")
+    @PostMapping("/internal/v1/inventory/release/{orderId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void release(@PathVariable UUID orderId) {
         inventoryService.release(orderId);

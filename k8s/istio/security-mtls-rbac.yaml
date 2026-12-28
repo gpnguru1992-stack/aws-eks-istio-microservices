@@ -61,11 +61,8 @@ spec:
             methods: ["GET", "POST"]
             paths:
               - "/api/v1/inventory/*"
-            notPaths:
-              - "/api/v1/inventory/reserve"
-              - "/api/v1/inventory/release/*"
 ---
-# 4b. Explicitly block public ingress from calling internal stock reservation/release endpoints
+# 4b. Explicitly block public ingress from calling any /internal/* endpoints
 apiVersion: security.istio.io/v1beta1
 kind: AuthorizationPolicy
 metadata:
@@ -83,11 +80,10 @@ spec:
       to:
         - operation:
             paths:
-              - "/api/v1/inventory/reserve"
-              - "/api/v1/inventory/release/*"
+              - "/internal/*"
 ---
 # 5. Least-privilege service-to-service SPIFFE RBAC:
-# ONLY order-service is allowed to call inventory-service /reserve and /release
+# ONLY order-service is allowed to call inventory-service /internal/v1/inventory/*
 apiVersion: security.istio.io/v1beta1
 kind: AuthorizationPolicy
 metadata:
@@ -105,7 +101,7 @@ spec:
       to:
         - operation:
             methods: ["POST"]
-            paths: ["/api/v1/inventory/reserve", "/api/v1/inventory/release/*"]
+            paths: ["/internal/v1/inventory/reserve", "/internal/v1/inventory/release/*"]
 ---
 # 6. Allow order-service to read product catalog over mTLS
 apiVersion: security.istio.io/v1beta1

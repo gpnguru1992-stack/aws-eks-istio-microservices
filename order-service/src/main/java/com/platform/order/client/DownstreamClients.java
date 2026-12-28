@@ -60,7 +60,7 @@ public class DownstreamClients {
     public void reserveInventory(ReserveRequest request) {
         try {
             inventoryRestClient.post()
-                    .uri("/api/v1/inventory/reserve")
+                    .uri("/internal/v1/inventory/reserve")
                     .body(request)
                     .retrieve()
                     .toBodilessEntity();
@@ -76,7 +76,7 @@ public class DownstreamClients {
     @Retry(name = "inventoryService")
     public void releaseInventory(UUID orderId) {
         inventoryRestClient.post()
-                .uri("/api/v1/inventory/release/{orderId}", orderId)
+                .uri("/internal/v1/inventory/release/{orderId}", orderId)
                 .retrieve()
                 .toBodilessEntity();
     }
