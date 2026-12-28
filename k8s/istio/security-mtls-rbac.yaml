@@ -58,13 +58,12 @@ spec:
             principals: ["cluster.local/ns/istio-system/sa/istio-ingressgateway-service-account"]
       to:
         - operation:
-            methods: ["GET"]
+            methods: ["GET", "POST"]
             paths:
               - "/api/v1/inventory/*"
-        - operation:
-            methods: ["POST"]
-            paths:
-              - "/api/v1/inventory/*/restock"
+            notPaths:
+              - "/api/v1/inventory/reserve"
+              - "/api/v1/inventory/release/*"
 ---
 # 4b. Explicitly block public ingress from calling internal stock reservation/release endpoints
 apiVersion: security.istio.io/v1beta1
