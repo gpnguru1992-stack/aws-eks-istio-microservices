@@ -87,9 +87,9 @@ public class OrderService {
             eventLines.add(new OrderLineItem(product.id(), item.quantity(), product.price()));
         }
 
-        clients.reserveInventory(new ReserveRequest(orderId, reserveLines));
-
         try {
+            clients.reserveInventory(new ReserveRequest(orderId, reserveLines));
+
             CustomerOrder order = new CustomerOrder(orderId, customerId, idempotencyKey, total, currency);
             for (int i = 0; i < request.items().size(); i++) {
                 CreateOrderItem reqItem = request.items().get(i);
