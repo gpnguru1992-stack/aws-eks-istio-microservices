@@ -13,19 +13,29 @@ pipeline:
         name: Deploy Production EKS Canary
         identifier: deploy_prod_eks_canary
         type: Deployment
+        strategy:
+          matrix:
+            service:
+              - auth_service
+              - product_service
+              - inventory_service
+              - order_service
+              - payment_service
+              - notification_service
+          maxConcurrency: 2
         spec:
           deploymentType: Kubernetes
           service:
-            serviceRef: order_service
+            serviceRef: <+matrix.service>
             serviceInputs:
               serviceDefinition:
                 type: Kubernetes
                 spec:
                   artifacts:
                     primary:
-                      primaryArtifactRef: ecr_order_service
+                      primaryArtifactRef: ecr_<+matrix.service>
                       sources:
-                        - identifier: ecr_order_service
+                        - identifier: ecr_<+matrix.service>
                           type: Ecr
                           spec:
                             tag: <+pipeline.variables.imageTag>
