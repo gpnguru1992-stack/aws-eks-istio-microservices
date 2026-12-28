@@ -1,0 +1,95 @@
+# Fluent Bit DaemonSet forwarding structured JSON logs from Spring Boot + Envoy sidecars to Splunk HEC
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fluent-bit-splunk-config
+  namespace: logging
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush         5
+        Daemon        Off
+        Log_Level     info
+        Parsers_File  parsers.conf
+
+    [INPUT]
+        Name              tail
+        Tag               kube.*
+        Path              /var/log/containers/*_commerce-prod_*.log
+        Parser            cri
+        DB                /var/log/flb_kube.db
+        Mem_Buf_Limit     50MB
+        Skip_Long_Lines   On
+
+    [FILTER]
+        Name                kubernetes
+        Match               kube.*
+        Kube_URL            https://kubernetes.default.svc:443
+        Merge_Log           On
+        Merge_Log_Key       log_processed
+        Keep_Log            Off
+
+    [OUTPUT]
+        Name            splunk
+        Match           kube.*
+        Host            ${SPLUNK_HEC_HOST}
+        Port            443
+        TLS             On
+        TLS.Verify      On
+        Splunk_Token    ${SPLUNK_HEC_TOKEN}
+        Splunk_Send_Raw Off
+        Event_Key       $log_processed
+        Event_Host      ${HOSTNAME}
+        Event_Sourcetype _json
+        Event_Index     commerce_eks_prod
+
+  parsers.conf: |
+    [PARSER]
+        Name        cri
+        Format      regex
+        Regex       ^(?<time>[^ ]+) (?<stream>stdout|stderr) (?<logtag>[^ ]*) (?<log>.*)$
+        Time_Key    time
+        Time_Format %Y-%m-%dT%H:%M:%S.%L%z
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluent-bit-splunk
+  namespace: logging
+spec:
+  selector:
+    matchLabels:
+      app: fluent-bit-splunk
+  template:
+    metadata:
+      labels:
+        app: fluent-bit-splunk
+    spec:
+      serviceAccountName: fluent-bit
+      containers:
+        - name: fluent-bit
+          image: public.ecr.aws/aws-observability/aws-for-fluent-bit:2.32.4
+          env:
+            - name: SPLUNK_HEC_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: splunk-hec-credentials
+                  key: host
+            - name: SPLUNK_HEC_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: splunk-hec-credentials
+                  key: token
+          volumeMounts:
+            - name: varlog
+              mountPath: /var/log
+              readOnly: true
+            - name: config
+              mountPath: /fluent-bit/etc/
+      volumes:
+        - name: varlog
+          hostPath:
+            path: /var/log
+        - name: config
+          configMap:
+            name: fluent-bit-splunk-config

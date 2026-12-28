@@ -1,0 +1,131 @@
+# Istio Ingress Gateway (API Gateway pattern on AWS NLB + Envoy)
+apiVersion: networking.istio.io/v1beta1
+kind: Gateway
+metadata:
+  name: commerce-api-gateway
+  namespace: commerce-prod
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      tls:
+        mode: SIMPLE
+        credentialName: commerce-api-tls-cert
+        minProtocolVersion: TLSV1_3
+      hosts:
+        - "api.commerce.example.com"
+    - port:
+        number: 80
+        name: http
+        protocol: HTTP
+      tls:
+        httpsRedirect: true
+      hosts:
+        - "api.commerce.example.com"
+---
+# VirtualService: API Gateway routing, timeouts, retries, and Canary traffic shifting (used by Harness CD)
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: commerce-api-routes
+  namespace: commerce-prod
+spec:
+  hosts:
+    - "api.commerce.example.com"
+  gateways:
+    - commerce-api-gateway
+  http:
+    - name: auth-route
+      match:
+        - uri:
+            prefix: /api/v1/auth
+      timeout: 5s
+      retries:
+        attempts: 2
+        perTryTimeout: 2s
+        retryOn: connect-failure,refused-stream,reset
+      route:
+        - destination:
+            host: auth-service.commerce-prod.svc.cluster.local
+            port:
+              number: 8081
+            subset: stable
+          weight: 100
+    - name: product-route
+      match:
+        - uri:
+            prefix: /api/v1/products
+      timeout: 5s
+      retries:
+        attempts: 3
+        perTryTimeout: 1500ms
+        retryOn: 5xx,connect-failure,refused-stream,reset
+      route:
+        - destination:
+            host: product-service.commerce-prod.svc.cluster.local
+            port:
+              number: 8082
+            subset: stable
+          weight: 100
+    - name: inventory-route
+      match:
+        - uri:
+            prefix: /api/v1/inventory
+      timeout: 5s
+      route:
+        - destination:
+            host: inventory-service.commerce-prod.svc.cluster.local
+            port:
+              number: 8083
+            subset: stable
+          weight: 100
+    - name: order-route-canary
+      match:
+        - uri:
+            prefix: /api/v1/orders
+      timeout: 10s
+      retries:
+        attempts: 2
+        perTryTimeout: 4s
+        retryOn: connect-failure,refused-stream,reset
+      route:
+        - destination:
+            host: order-service.commerce-prod.svc.cluster.local
+            port:
+              number: 8084
+            subset: stable
+          weight: 100
+        - destination:
+            host: order-service.commerce-prod.svc.cluster.local
+            port:
+              number: 8084
+            subset: canary
+          weight: 0
+    - name: payment-route
+      match:
+        - uri:
+            prefix: /api/v1/payments
+      timeout: 5s
+      route:
+        - destination:
+            host: payment-service.commerce-prod.svc.cluster.local
+            port:
+              number: 8085
+            subset: stable
+          weight: 100
+    - name: notification-route
+      match:
+        - uri:
+            prefix: /api/v1/notifications
+      timeout: 5s
+      route:
+        - destination:
+            host: notification-service.commerce-prod.svc.cluster.local
+            port:
+              number: 8086
+            subset: stable
+          weight: 100
