@@ -16,12 +16,12 @@ pipeline:
         strategy:
           matrix:
             service:
-              - auth_service
-              - product_service
-              - inventory_service
-              - order_service
-              - payment_service
-              - notification_service
+              - auth-service
+              - product-service
+              - inventory-service
+              - order-service
+              - payment-service
+              - notification-service
           maxConcurrency: 2
         spec:
           deploymentType: Kubernetes
@@ -65,7 +65,7 @@ pipeline:
                   spec:
                     istio:
                       virtualService: commerce-api-routes
-                      destinationRule: order-service-dr
+                      destinationRule: <+matrix.service>-dr
                       canaryWeight: 10
               - step:
                   name: Prometheus Continuous Verification (CV)
@@ -91,9 +91,9 @@ pipeline:
                             - identifier: istio_5xx_error_rate
                               metricName: Istio 5xx Error Rate
                               query: |
-                                sum(rate(istio_requests_total{destination_workload="order-service",response_code=~"5.."}[2m]))
+                                sum(rate(istio_requests_total{destination_workload="<+matrix.service>",response_code=~"5.."}[2m]))
                                 /
-                                sum(rate(istio_requests_total{destination_workload="order-service"}[2m]))
+                                sum(rate(istio_requests_total{destination_workload="<+matrix.service>"}[2m]))
                               groupName: Istio
                               riskProfile:
                                 riskCategory: Errors
@@ -101,7 +101,7 @@ pipeline:
                             - identifier: istio_p99_latency
                               metricName: Istio P99 Latency (ms)
                               query: |
-                                histogram_quantile(0.99, sum(rate(istio_request_duration_milliseconds_bucket{destination_workload="order-service"}[2m])) by (le))
+                                histogram_quantile(0.99, sum(rate(istio_request_duration_milliseconds_bucket{destination_workload="<+matrix.service>"}[2m])) by (le))
                               groupName: Istio
                               riskProfile:
                                 riskCategory: Performance_Other
