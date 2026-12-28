@@ -60,7 +60,8 @@ jobs:
         id: tag
         run: |
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "value=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
+            TAG_VAL="$(printf '%s' "${GITHUB_REF#refs/tags/v}" | tr '+/' '--')"
+            echo "value=${TAG_VAL}" >> "$GITHUB_OUTPUT"
           else
             echo "value=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
           fi
@@ -115,7 +116,7 @@ jobs:
           fi
           IMAGE_TAG="${GITHUB_SHA}"
           if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            IMAGE_TAG="${GITHUB_REF#refs/tags/v}"
+            IMAGE_TAG="$(printf '%s' "${GITHUB_REF#refs/tags/v}" | tr '+/' '--')"
           fi
           curl -fsS -X POST "$HARNESS_WEBHOOK_URL" \
             -H "Content-Type: application/json" \
