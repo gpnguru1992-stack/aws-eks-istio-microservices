@@ -1,0 +1,100 @@
+server:
+  port: 8084
+  shutdown: graceful
+
+spring:
+  application:
+    name: order-service
+  threads:
+    virtual:
+      enabled: true
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:order_db}
+    username: ${DB_USER:commerce}
+    password: ${DB_PASSWORD:commerce}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+app:
+  environment: ${DEPLOY_ENV:prod}
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: ${JWT_ISSUER:eks-commerce-auth}
+    access-token-ttl-seconds: ${JWT_ACCESS_TTL:3600}
+  clients:
+    product-service-url: ${PRODUCT_SERVICE_URL:http://product-service:8082}
+    inventory-service-url: ${INVENTORY_SERVICE_URL:http://inventory-service:8083}
+  outbox:
+    poll-ms: 2000
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      productService:
+        slidingWindowSize: 20
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 3
+        ignoreExceptions:
+          - com.platform.common.web.ServiceException
+      inventoryService:
+        slidingWindowSize: 20
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 3
+        ignoreExceptions:
+          - com.platform.common.web.ServiceException
+  bulkhead:
+    instances:
+      productService:
+        maxConcurrentCalls: 25
+        maxWaitDuration: 500ms
+      inventoryService:
+        maxConcurrentCalls: 20
+        maxWaitDuration: 500ms
+  retry:
+    instances:
+      productService:
+        maxAttempts: 3
+        waitDuration: 300ms
+        ignoreExceptions:
+          - com.platform.common.web.ServiceException
+      inventoryService:
+        maxAttempts: 3
+        waitDuration: 500ms
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      env: ${app.environment}

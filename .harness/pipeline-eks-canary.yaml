@@ -1,0 +1,145 @@
+# Harness CD Pipeline: Amazon EKS + Istio Canary Deployment with Prometheus Continuous Verification
+pipeline:
+  name: Commerce EKS Istio Canary Deployment
+  identifier: commerce_eks_istio_canary
+  projectIdentifier: commerce_platform
+  orgIdentifier: default
+  variables:
+    - name: imageTag
+      type: String
+      value: <+input>
+  stages:
+    - stage:
+        name: Deploy Production EKS Canary
+        identifier: deploy_prod_eks_canary
+        type: Deployment
+        strategy:
+          matrix:
+            service:
+              - auth
+              - product
+              - inventory
+              - order
+              - payment
+              - notification
+          maxConcurrency: 2
+        spec:
+          deploymentType: Kubernetes
+          service:
+            serviceRef: <+matrix.service>_service
+            serviceInputs:
+              serviceDefinition:
+                type: Kubernetes
+                spec:
+                  artifacts:
+                    primary:
+                      primaryArtifactRef: ecr_<+matrix.service>_service
+                      sources:
+                        - identifier: ecr_<+matrix.service>_service
+                          type: Ecr
+                          spec:
+                            tag: <+pipeline.variables.imageTag>
+          environment:
+            environmentRef: aws_eks_prod
+            deployToAll: false
+            infrastructureDefinitions:
+              - identifier: eks_commerce_prod
+          execution:
+            steps:
+              - step:
+                  name: Canary Deploy (10% Istio Traffic)
+                  identifier: canary_deploy_10
+                  type: K8sCanaryDeploy
+                  timeout: 10m
+                  spec:
+                    instanceSelection:
+                      type: Count
+                      spec:
+                        count: 1
+                    skipDryRun: false
+              - step:
+                  name: Shift 10% Istio VirtualService Traffic to Canary
+                  identifier: istio_shift_10
+                  type: K8sTrafficRouting
+                  timeout: 5m
+                  spec:
+                    istio:
+                      virtualService: commerce-api-routes
+                      destinationRule: <+matrix.service>-service-dr
+                      canaryWeight: 10
+              - step:
+                  name: Prometheus Continuous Verification (CV)
+                  identifier: verify_canary_prometheus
+                  type: Verify
+                  timeout: 15m
+                  spec:
+                    type: Canary
+                    monitoredService:
+                      type: Default
+                      spec: {}
+                    spec:
+                      sensitivity: MEDIUM
+                      duration: 10m
+                      deploymentTag: <+pipeline.variables.imageTag>
+                    healthSources:
+                      - name: Prometheus Golden Signals
+                        identifier: prometheus_cv
+                        type: Prometheus
+                        spec:
+                          connectorRef: eks_prometheus_connector
+                          metricDefinitions:
+                            - identifier: istio_5xx_error_rate
+                              metricName: Istio 5xx Error Rate
+                              query: |
+                                sum(rate(istio_requests_total{destination_workload="<+matrix.service>-service",response_code=~"5.."}[2m]))
+                                /
+                                sum(rate(istio_requests_total{destination_workload="<+matrix.service>-service"}[2m]))
+                              groupName: Istio
+                              riskProfile:
+                                riskCategory: Errors
+                                thresholdTypes: [ACT_WHEN_HIGHER]
+                            - identifier: istio_p99_latency
+                              metricName: Istio P99 Latency (ms)
+                              query: |
+                                histogram_quantile(0.99, sum(rate(istio_request_duration_milliseconds_bucket{destination_workload="<+matrix.service>-service"}[2m])) by (le))
+                              groupName: Istio
+                              riskProfile:
+                                riskCategory: Performance_Other
+                                thresholdTypes: [ACT_WHEN_HIGHER]
+              - step:
+                  name: Production Rollout Approval Gate
+                  identifier: prod_approval
+                  type: HarnessApproval
+                  timeout: 24h
+                  spec:
+                    approvalMessage: "Canary passed Prometheus CV. Approve 100% rollout?"
+                    includePipelineExecutionHistory: true
+                    approvers:
+                      minimumCount: 1
+                      userGroups: [platform_sre_leads]
+              - step:
+                  name: Rolling Deploy 100% Stable
+                  identifier: rolling_deploy_100
+                  type: K8sRollingDeploy
+                  timeout: 10m
+                  spec:
+                    skipDryRun: false
+              - step:
+                  name: Cleanup Canary Pods
+                  identifier: canary_delete
+                  type: K8sCanaryDelete
+                  timeout: 5m
+                  spec: {}
+            rollbackSteps:
+              - step:
+                  name: Delete Canary & Restore 100% Stable Traffic
+                  identifier: rollback_canary
+                  type: K8sCanaryDelete
+                  timeout: 5m
+                  spec: {}
+              - step:
+                  name: Rollback Stable Deployment
+                  identifier: rollback_stable
+                  type: K8sRollingRollback
+                  timeout: 10m
+                  spec: {}

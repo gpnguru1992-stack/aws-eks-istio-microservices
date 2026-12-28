@@ -1,0 +1,57 @@
+{
+  "title": "AWS EKS + Istio + Spring Boot 3.5 Golden Signals",
+  "uid": "commerce-eks-golden-signals",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Istio Mesh Request Rate (RPS) by Workload",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(istio_requests_total{destination_workload_namespace=\"commerce-prod\"}[1m])) by (destination_workload)",
+          "legendFormat": "{{destination_workload}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Istio Mesh 5xx Error Rate (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "100 * sum(rate(istio_requests_total{destination_workload_namespace=\"commerce-prod\",response_code=~\"5..\"}[5m])) by (destination_workload) / sum(rate(istio_requests_total{destination_workload_namespace=\"commerce-prod\"}[5m])) by (destination_workload)",
+          "legendFormat": "{{destination_workload}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Spring Boot JVM Heap Memory Used",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum(jvm_memory_used_bytes{area=\"heap\"}) by (application)",
+          "legendFormat": "{{application}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Resilience4j Circuit Breaker State (1 = OPEN)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "resilience4j_circuitbreaker_state{state=\"open\"}",
+          "legendFormat": "{{application}} / {{name}}"
+        }
+      ]
+    }
+  ]
+}
