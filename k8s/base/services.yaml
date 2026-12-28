@@ -61,6 +61,8 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -71,7 +73,8 @@ spec:
               containerPort: 8081
           envFrom:
             - configMapRef: { name: commerce-shared-config }
-            - secretRef: { name: commerce-secrets }
+            - secretRef: { name: commerce-jwt-secret }
+            - secretRef: { name: auth-db-secret }
           env:
             - name: DB_NAME
               value: auth_db
@@ -132,6 +135,8 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: product-service
@@ -141,7 +146,8 @@ spec:
               containerPort: 8082
           envFrom:
             - configMapRef: { name: commerce-shared-config }
-            - secretRef: { name: commerce-secrets }
+            - secretRef: { name: commerce-jwt-secret }
+            - secretRef: { name: product-db-secret }
           env:
             - name: DB_NAME
               value: product_db
@@ -202,6 +208,8 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: inventory-service
@@ -211,7 +219,8 @@ spec:
               containerPort: 8083
           envFrom:
             - configMapRef: { name: commerce-shared-config }
-            - secretRef: { name: commerce-secrets }
+            - secretRef: { name: commerce-jwt-secret }
+            - secretRef: { name: inventory-db-secret }
           env:
             - name: DB_NAME
               value: inventory_db
@@ -272,6 +281,8 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: order-service
@@ -281,7 +292,8 @@ spec:
               containerPort: 8084
           envFrom:
             - configMapRef: { name: commerce-shared-config }
-            - secretRef: { name: commerce-secrets }
+            - secretRef: { name: commerce-jwt-secret }
+            - secretRef: { name: order-db-secret }
           env:
             - name: DB_NAME
               value: order_db
@@ -342,6 +354,8 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: payment-service
@@ -351,7 +365,8 @@ spec:
               containerPort: 8085
           envFrom:
             - configMapRef: { name: commerce-shared-config }
-            - secretRef: { name: commerce-secrets }
+            - secretRef: { name: commerce-jwt-secret }
+            - secretRef: { name: payment-db-secret }
           env:
             - name: DB_NAME
               value: payment_db
@@ -412,6 +427,8 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: notification-service
@@ -421,7 +438,8 @@ spec:
               containerPort: 8086
           envFrom:
             - configMapRef: { name: commerce-shared-config }
-            - secretRef: { name: commerce-secrets }
+            - secretRef: { name: commerce-jwt-secret }
+            - secretRef: { name: notification-db-secret }
           env:
             - name: DB_NAME
               value: notification_db
