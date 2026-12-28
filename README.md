@@ -63,7 +63,7 @@ mvn verify
 
 ### 2. Run Locally with Docker Compose
 ```bash
-export JWT_SECRET="dev-local-jwt-secret-key-at-least-32-characters-long"
+export JWT_SECRET="$(openssl rand -base64 32)"
 docker compose up -d --build
 ```
 - **Services:** Auth `:8081`, Product `:8082`, Inventory `:8083`, Order `:8084`, Payment `:8085`, Notification `:8086`
