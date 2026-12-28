@@ -17,7 +17,7 @@ data:
         Tag               kube.*
         Path              /var/log/containers/*_commerce-prod_*.log
         Parser            cri
-        DB                /var/log/flb_kube.db
+        DB                /var/lib/fluent-bit/flb_kube.db
         Mem_Buf_Limit     50MB
         Skip_Long_Lines   On
 
@@ -84,12 +84,16 @@ spec:
             - name: varlog
               mountPath: /var/log
               readOnly: true
+            - name: state
+              mountPath: /var/lib/fluent-bit
             - name: config
               mountPath: /fluent-bit/etc/
       volumes:
         - name: varlog
           hostPath:
             path: /var/log
+        - name: state
+          emptyDir: {}
         - name: config
           configMap:
             name: fluent-bit-splunk-config
